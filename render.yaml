@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: captionmuse
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_BIN
+        value: /opt/captionmuse-venv/bin/python
+      - key: ASR_MODEL
+        value: tiny
+      - key: MAX_UPLOAD_MB
+        value: "25"

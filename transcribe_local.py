@@ -1,0 +1,103 @@
+import json, os, sys, wave
+from array import array
+import sherpa_onnx
+
+DEV_VOWELS = {'अ':'a','आ':'aa','इ':'i','ई':'i','उ':'u','ऊ':'u','ऋ':'ri','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऍ':'e','ऑ':'o'}
+DEV_MATRAS = {'ा':'a','ि':'i','ी':'i','ु':'u','ू':'u','ृ':'ri','े':'e','ै':'ai','ो':'o','ौ':'au','ॉ':'o','ॅ':'e'}
+DEV_CONSONANTS = {'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'ng','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'ny','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h','ळ':'l'}
+DEV_NUKTA = {'क':'q','ख':'kh','ग':'g','ज':'z','ड':'r','ढ':'rh','फ':'f','य':'y'}
+DEV_DIGITS = {chr(0x966+i): str(i) for i in range(10)}
+
+def to_hinglish(text):
+    """Devanagari ko colloquial Roman (Hinglish) me likhta hai; Latin text waise hi rehta hai."""
+    chars = list(str(text))
+    out, i = [], 0
+    while i < len(chars):
+        ch = chars[i]
+        if ch in DEV_CONSONANTS:
+            base, j = DEV_CONSONANTS[ch], i + 1
+            if j < len(chars) and chars[j] == '\u093c':
+                base, j = DEV_NUKTA.get(ch, base), j + 1
+            nxt = chars[j] if j < len(chars) else ''
+            out.append(base)
+            if nxt in DEV_MATRAS or nxt == '\u094d':
+                pass
+            elif nxt in ('\u0902', '\u0901', '\u0903'):
+                out.append('a')
+            elif nxt in DEV_CONSONANTS or nxt in DEV_VOWELS:
+                out.append('a')
+            i = j
+            continue
+        if ch == '\u094d':
+            i += 1
+        elif ch in DEV_MATRAS:
+            out.append(DEV_MATRAS[ch]); i += 1
+        elif ch in DEV_VOWELS:
+            out.append(DEV_VOWELS[ch]); i += 1
+        elif ch in ('\u0902', '\u0901'):
+            out.append('n'); i += 1
+        elif ch == '\u0903':
+            out.append('h'); i += 1
+        elif ch in DEV_DIGITS:
+            out.append(DEV_DIGITS[ch]); i += 1
+        elif ch in ('\u200c', '\u200d'):
+            i += 1
+        elif ch == '।':
+            out.append('.'); i += 1
+        else:
+            out.append(ch); i += 1
+    return ''.join(out)
+
+wav_path, language = sys.argv[1], sys.argv[2]
+caption_language = sys.argv[3] if len(sys.argv) > 3 else 'same'
+whisper_language = '' if language in ('auto', 'und') else language
+root=os.path.dirname(os.path.abspath(__file__))
+requested=os.getenv('ASR_MODEL','auto').lower()
+small=os.path.join(os.environ.get('TMPDIR','/nonexistent'),'sherpa-onnx-whisper-small')
+if requested in ('tiny','base','small'):
+    model=os.path.join(root,f'sherpa-onnx-whisper-{requested}');stem=requested
+elif os.path.isfile(os.path.join(small,'small-encoder.int8.onnx')):
+    model=small;stem='small'
+else:
+    model=os.path.join(root,'sherpa-onnx-whisper-base');stem='base'
+recognizer=sherpa_onnx.OfflineRecognizer.from_whisper(
+    encoder=os.path.join(model,f'{stem}-encoder.int8.onnx'),
+    decoder=os.path.join(model,f'{stem}-decoder.int8.onnx'),
+    tokens=os.path.join(model,f'{stem}-tokens.txt'),
+    language=whisper_language, task='translate' if caption_language == 'en' else 'transcribe', num_threads=max(1,min(4,os.cpu_count() or 2)),
+    enable_segment_timestamps=True,
+)
+with wave.open(wav_path,'rb') as f:
+    if f.getnchannels()!=1 or f.getframerate()!=16000 or f.getsampwidth()!=2:
+        raise RuntimeError('Audio conversion did not produce 16 kHz mono PCM')
+    raw=f.readframes(f.getnframes()); pcm=array('h'); pcm.frombytes(raw)
+    if sys.byteorder!='little': pcm.byteswap()
+    samples=[v/32768.0 for v in pcm]
+stream=recognizer.create_stream()
+stream.set_option('max_tokens_per_second','20')
+stream.set_option('max_context_tokens','-1')
+stream.accept_waveform(16000,samples);recognizer.decode_stream(stream)
+result=stream.result
+segments=[]
+try: texts=getattr(result,'tokens',[]) or []
+except (UnicodeDecodeError, RuntimeError): texts=[]
+try: times=getattr(result,'timestamps',[]) or []
+except (UnicodeDecodeError, RuntimeError): times=[]
+# Whisper segment timestamps are not exposed consistently by sherpa versions;
+# retain token timing when present and group consecutive tokens into readable lines.
+if texts and times and len(texts)==len(times):
+    words=[];start=float(times[0]);end=start
+    for token,t in zip(texts,times):
+        token=str(token).replace('▁',' ').strip();t=float(t)
+        if words and t-start>=4.2:
+            segments.append({'start':start,'end':max(start+.5,end+.5),'text':' '.join(words).strip()});words=[];start=t
+        if token: words.append(token)
+        end=t
+    if words:segments.append({'start':start,'end':max(start+.5,end+.5),'text':' '.join(words).strip()})
+if not segments:
+    text=str(getattr(result,'text','')).strip()
+    if text:segments=[{'start':0,'end':len(samples)/16000,'text':text}]
+if caption_language == 'hinglish':
+    for segment in segments:
+        segment['text'] = to_hinglish(segment['text'])
+print(json.dumps({'language':language,'segments':segments},ensure_ascii=False))

@@ -1,0 +1,8 @@
+*.tar.bz2
+captionmuse-demo-captioned.mp4
+make_demo.py
+sherpa-onnx-whisper-tiny/*.onnx
+!sherpa-onnx-whisper-tiny/*int8.onnx
+sherpa-onnx-whisper-tiny/test_wavs/
+sherpa-onnx-whisper-base/
+__pycache__/
