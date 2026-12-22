@@ -86,6 +86,7 @@ recognizer=sherpa_onnx.OfflineRecognizer.from_whisper(
     language=whisper_language, task='translate' if caption_language == 'en' else 'transcribe', num_threads=max(1,min(4,int(os.getenv('ASR_THREADS') or os.cpu_count() or 2))),
     enable_segment_timestamps=os.getenv('ASR_SEGMENT_TIMESTAMPS','1')!='0',
 )
+
 with wave.open(wav_path,'rb') as f:
     if f.getnchannels()!=1 or f.getframerate()!=16000 or f.getsampwidth()!=2:
         raise RuntimeError('Audio conversion did not produce 16 kHz mono PCM')

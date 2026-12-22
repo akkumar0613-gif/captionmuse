@@ -8,6 +8,6 @@ services:
       - key: PYTHON_BIN
         value: /opt/captionmuse-venv/bin/python
       - key: ASR_MODEL
-        value: base
+        value: small
       - key: MAX_UPLOAD_MB
-        value: "25"
+        value: "100"
