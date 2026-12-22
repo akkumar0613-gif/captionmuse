@@ -4,3 +4,25 @@
 .export-settings label{display:grid;gap:5px;color:#878591;font-size:9px;letter-spacing:.8px;font-weight:700}
 .export-settings select{min-width:0;border:1px solid #353640;border-radius:6px;background:#1b1c24;color:#eee;padding:7px;font:10px 'DM Sans';outline:none}
 @media(max-width:760px){.export-settings{grid-template-columns:1fr 1fr}.export-settings label:last-child{grid-column:1/-1}}
+.caption-overlay.motion-zoom-punch{animation:captionZoomPunch .4s cubic-bezier(.2,.8,.3,1.2)}
+.caption-overlay.motion-glow-pulse{animation:captionGlowPulse 1.2s ease-in-out infinite alternate}
+.caption-overlay.motion-swing-in{animation:captionSwingIn .45s ease-out}
+.caption-overlay.motion-flicker{animation:captionFlicker .5s steps(1) 1}
+@keyframes captionZoomPunch{0%{opacity:0;transform:scale(1.35)}60%{opacity:1;transform:scale(.96)}100%{transform:scale(1)}}
+@keyframes captionGlowPulse{from{filter:drop-shadow(0 0 1px currentColor)}to{filter:drop-shadow(0 0 8px currentColor)}}
+@keyframes captionSwingIn{0%{opacity:0;transform:rotate(-10deg)}60%{opacity:1;transform:rotate(3deg)}100%{transform:rotate(0)}}
+@keyframes captionFlicker{0%,100%{opacity:1}20%{opacity:.25}30%{opacity:1}45%{opacity:.2}60%{opacity:1}}
+.template-rails{display:grid;gap:14px;margin:14px 0 4px}
+.template-rail{border-top:1px solid #24252e;padding-top:12px}
+.template-rail:first-child{border-top:0;padding-top:0}
+.rail-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}
+.rail-head strong{display:block;font-size:11px}
+.rail-head span{display:block;color:#898793;font-size:8px;margin-top:3px}
+.rail-head button{border:0;background:none;color:#d8b6d5;font:9px 'DM Sans';cursor:pointer;white-space:nowrap}
+.rail-track{display:grid;grid-auto-flow:column;grid-auto-columns:82px;gap:7px;overflow-x:auto;padding-bottom:5px}
+.rail-track .template-art{height:44px}
+.rail-track .template-name{font-size:7px}
+.browse-head{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px}
+.browse-head b{font-size:11px}
+.browse-head span{color:#898793;font-size:8px}
+@media(max-width:760px){.rail-track{grid-auto-columns:76px}}

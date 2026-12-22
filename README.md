@@ -10,7 +10,7 @@ From this folder run:
 sh start.sh
 ```
 
-Then open `http://127.0.0.1:8000`. The backend uses the installed `sherpa-onnx` Python package, Node, and FFmpeg. No API key is needed. Captions are generated on device. Whisper base is multilingual and supports the selected language codes; accuracy is improved but remains best effort, especially with noisy or mixed-language audio. The template library has nine category rails plus a searchable 480-combination browser. Video export renders captions as ASS subtitles through libass with system font fallback, so Devanagari and the other supported scripts render correctly.
+Then open `http://127.0.0.1:8000`. The backend uses the installed `sherpa-onnx` Python package, Node, and FFmpeg. No API key is needed. Captions are generated on device. Whisper base is multilingual and supports the selected language codes; accuracy is improved but remains best effort, especially with noisy or mixed-language audio. The template library has nine category rails plus a searchable 860-combination browser. Video export renders captions as ASS subtitles through libass with system font fallback, so Devanagari and the other supported scripts render correctly.
 
 The app accepts videos up to 500 MB. Keep the local server running while using the page. This development server is intended for local use, not public internet exposure.
 
