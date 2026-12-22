@@ -73,17 +73,27 @@ whisper_language = '' if language in ('auto', 'und') else language
 root=os.path.dirname(os.path.abspath(__file__))
 requested=os.getenv('ASR_MODEL','auto').lower()
 small=os.path.join(os.environ.get('TMPDIR','/nonexistent'),'sherpa-onnx-whisper-small')
-if requested in ('tiny','base','small'):
-    model=os.path.join(root,f'sherpa-onnx-whisper-{requested}');stem=requested
-elif os.path.isfile(os.path.join(small,'small-encoder.int8.onnx')):
+def packaged(name): return os.path.join(root,f'sherpa-onnx-whisper-{name}')
+def has_model(folder,name): return all(os.path.isfile(os.path.join(folder,f'{name}-{part}')) for part in ('encoder.int8.onnx','decoder.int8.onnx','tokens.txt'))
+if requested in ('tiny','base','small') and has_model(packaged(requested),requested):
+    model=packaged(requested);stem=requested
+elif has_model(small,'small'):
     model=small;stem='small'
 else:
-    model=os.path.join(root,'sherpa-onnx-whisper-base');stem='base'
+    for name in ('base','small','tiny'):
+        if has_model(packaged(name),name): model=packaged(name);stem=name;break
+    else: raise RuntimeError('No ASR model files found')
+cpus=max(1,min(4,os.cpu_count() or 2))
+try:
+    quota=open('/sys/fs/cgroup/cpu.max').read().split()
+    if quota[0]!='max': cpus=max(1,min(cpus,int(float(quota[0])/float(quota[1]))))
+except Exception: pass
+num_threads=max(1,int(os.getenv('ASR_THREADS') or cpus))
 recognizer=sherpa_onnx.OfflineRecognizer.from_whisper(
     encoder=os.path.join(model,f'{stem}-encoder.int8.onnx'),
     decoder=os.path.join(model,f'{stem}-decoder.int8.onnx'),
     tokens=os.path.join(model,f'{stem}-tokens.txt'),
-    language=whisper_language, task='translate' if caption_language == 'en' else 'transcribe', num_threads=max(1,min(4,int(os.getenv('ASR_THREADS') or os.cpu_count() or 2))),
+    language=whisper_language, task='translate' if caption_language == 'en' else 'transcribe', num_threads=num_threads,
     enable_segment_timestamps=os.getenv('ASR_SEGMENT_TIMESTAMPS','1')!='0',
 )
 
