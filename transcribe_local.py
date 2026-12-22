@@ -1,4 +1,4 @@
-import json, os, sys, wave
+import json, os, re, sys, wave
 from array import array
 import sherpa_onnx
 
@@ -7,6 +7,25 @@ DEV_MATRAS = {'ा':'a','ि':'i','ी':'i','ु':'u','ू':'u','ृ':'ri','े'
 DEV_CONSONANTS = {'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'ng','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'ny','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h','ळ':'l'}
 DEV_NUKTA = {'क':'q','ख':'kh','ग':'g','ज':'z','ड':'r','ढ':'rh','फ':'f','य':'y'}
 DEV_DIGITS = {chr(0x966+i): str(i) for i in range(10)}
+
+def split_text(text, duration, max_words=7):
+    """Ek lambe transcript ko punctuation/word count par chhoti caption lines me todta hai."""
+    parts = re.split(r'(?<=[,.?!।;:])\s+', ' '.join(str(text).split()))
+    chunks = []
+    for part in parts:
+        words = part.split()
+        while len(words) > max_words:
+            chunks.append(' '.join(words[:max_words])); words = words[max_words:]
+        if words:
+            chunks.append(' '.join(words))
+    total = sum(len(c) for c in chunks) or 1
+    out, t = [], 0.0
+    for i, chunk in enumerate(chunks):
+        span = duration * len(chunk) / total
+        end = duration if i == len(chunks) - 1 else min(duration, t + span)
+        out.append({'start': round(t, 2), 'end': round(max(t + .4, end), 2), 'text': chunk})
+        t = end
+    return out
 
 def to_hinglish(text):
     """Devanagari ko colloquial Roman (Hinglish) me likhta hai; Latin text waise hi rehta hai."""
@@ -84,19 +103,38 @@ except (UnicodeDecodeError, RuntimeError): texts=[]
 try: times=getattr(result,'timestamps',[]) or []
 except (UnicodeDecodeError, RuntimeError): times=[]
 # Whisper segment timestamps are not exposed consistently by sherpa versions;
-# retain token timing when present and group consecutive tokens into readable lines.
+# rebuild words from sentencepiece tokens, then group them into short caption lines.
 if texts and times and len(texts)==len(times):
-    words=[];start=float(times[0]);end=start
+    words=[]
     for token,t in zip(texts,times):
-        token=str(token).replace('▁',' ').strip();t=float(t)
-        if words and t-start>=4.2:
-            segments.append({'start':start,'end':max(start+.5,end+.5),'text':' '.join(words).strip()});words=[];start=t
-        if token: words.append(token)
-        end=t
-    if words:segments.append({'start':start,'end':max(start+.5,end+.5),'text':' '.join(words).strip()})
+        token=str(token);t=float(t)
+        if token.startswith('<|'):
+            continue
+        piece=token.replace('▁',' ').strip()
+        if not piece:
+            continue
+        if token.startswith('▁') or not words:
+            words.append({'start':t,'end':t,'text':piece})
+        else:
+            words[-1]['text']+=piece
+            words[-1]['end']=t
+    line=[]
+    def flush():
+        if line:
+            segments.append({'start':line[0]['start'],'end':max(line[0]['start']+.5,line[-1]['end']+.3),'text':' '.join(w['text'] for w in line)})
+            line.clear()
+    for w in words:
+        if line:
+            gap=w['start']-line[-1]['end']
+            if gap>=0.55 or (w['end']-line[0]['start'])>3.6 or len(line)>=7:
+                flush()
+        line.append(w)
+        if w['text'][-1:] in '.?!।' and len(line)>=2:
+            flush()
+    flush()
 if not segments:
     text=str(getattr(result,'text','')).strip()
-    if text:segments=[{'start':0,'end':len(samples)/16000,'text':text}]
+    if text:segments=split_text(text,len(samples)/16000)
 if caption_language == 'hinglish':
     for segment in segments:
         segment['text'] = to_hinglish(segment['text'])

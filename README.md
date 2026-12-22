@@ -20,6 +20,6 @@ The sidebar has a Caption language setting: Same as spoken (default), English (W
 
 ## Free public hosting
 
-`render.yaml` configures the free Render web service. Render's free service has limited memory and CPU and may sleep when idle, so the deployment uses Whisper tiny and a 25 MB upload cap. It may take longer to transcribe than the local app. To deploy, connect a public Git repository containing this folder to Render and create a Blueprint from `render.yaml`. Render gives the service a public `onrender.com` URL. No Google Cloud billing is used.
+`render.yaml` configures the free Render web service. Render's free service has limited memory and CPU and may sleep when idle, so the deployment uses Whisper base and a 25 MB upload cap. It may take longer to transcribe than the local app. To deploy, connect a public Git repository containing this folder to Render and create a Blueprint from `render.yaml`. Render gives the service a public `onrender.com` URL. No Google Cloud billing is used.
 
 After the public URL is live, Google can crawl the app's `robots.txt` and `sitemap.xml`. To request indexing directly, add and verify the site in Google Search Console, then submit the sitemap or inspect the homepage. Indexing requests are not guaranteed to appear in results.
